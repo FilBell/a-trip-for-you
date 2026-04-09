@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canada, with Martha</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: { DEFAULT: '#1D9E75', dark: '#157a5a', light: '#e8f7f2', xlight: '#f3fcf8' },
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { background: #faf9f7; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+    .skeleton {
+      background: linear-gradient(90deg, #ede9e3 25%, #e5e0d9 50%, #ede9e3 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s ease-in-out infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #e7e3dc; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #1D9E75; margin-top: -10px; box-shadow: 0 2px 10px rgba(29,158,117,0.35); border: 3px solid white; }
+    input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #e7e3dc; }
+    input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #1D9E75; border: 3px solid white; box-shadow: 0 2px 10px rgba(29,158,117,0.35); }
+
+    .card-lift { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    .card-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(0,0,0,0.1); }
+
+    .selected-card { border-color: #1D9E75 !important; background-color: #f3fcf8; }
+    .treat-gradient { background: linear-gradient(135deg, #fffcf0 0%, #fef8e3 60%, #fff9ed 100%); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const BRAND = '#1D9E75';
+const TOTAL_WIZARD_STEPS = 5; // steps 1-5 after welcome
+
+const VIBES = [
+  { id: 'scenery',  emoji: '🏔️', label: 'Epic scenery',    desc: "Mountains so big you'll feel very small (in a good way)" },
+  { id: 'wildlife', emoji: '🐻', label: 'Wildlife',         desc: 'Bears, elk, eagles, and yes, whales' },
+  { id: 'food',     emoji: '🍽️', label: 'Food & culture',  desc: "Markets, local spots, places that don't have menus printed on chalkboards" },
+  { id: 'roadtrip', emoji: '🚗', label: 'Road trip',        desc: 'Windows down, good playlist, absolutely no idea what\'s around the corner' },
+  { id: 'nature',   emoji: '🌲', label: 'Wild nature',      desc: 'Forests, lakes, things that are quiet' },
+  { id: 'cosy',     emoji: '❄️', label: 'Cosy escapes',     desc: 'Cabins, fires, hot chocolate that is taken seriously' },
+];
+
+const TRANSPORT = [
+  { id: 'fly',    emoji: '✈️', label: 'Flying',       desc: 'Yes, obviously' },
+  { id: 'drive',  emoji: '🚗', label: 'Self-driving', desc: 'Road trip mode: activated' },
+  { id: 'train',  emoji: '🚂', label: 'Train',        desc: 'Scenic, civilised, occasionally delayed' },
+  { id: 'coach',  emoji: '🚌', label: 'Coach',        desc: 'I respect a coach. I do.' },
+];
+
+const DURATIONS = [
+  { value: 14, label: '14 days', desc: 'The highlight reel. Tight but brilliant.' },
+  { value: 21, label: '21 days', desc: 'The sweet spot. Time to breathe.' },
+  { value: 28, label: '28 days', desc: 'A proper adventure. Pack more socks.' },
+];
+
+const BUDGETS = [
+  { emoji: '🪙', label: 'Mindful',                    desc: 'Airbnbs, self-catering, local eats, no nonsense' },
+  { emoji: '🥂', label: 'Considered',                 desc: 'Nice places, good dinners, the occasional upgrade' },
+  { emoji: '🍾', label: "We're doing this properly",  desc: 'Above average everything, zero regret' },
+  { emoji: '💎', label: 'Honestly just book it',      desc: 'Lodge, tasting menu, private whale boat' },
+];
+
+const BUDGET_BLURBS = [
+  "You can do Canada beautifully on a tighter budget — it rewards people who self-cater and pick local spots over tourist traps. Airbnbs in Banff are surprisingly good. Bring a solid travel card and cook breakfast in the cabin.",
+  "This is a great budget for Canada. You'll eat well, sleep comfortably, and still have room for a gondola ride or two. The occasional upgrade won't hurt anyone.",
+  "Canada at this level is genuinely excellent. You're looking at lodges, good restaurants every night, and the kind of hiking guiding that makes the whole thing feel effortless. Worth every penny.",
+  "This is where Canada becomes frankly ridiculous in the best possible way. Fairmont properties, tasting menus, private whale watching, helicopter tours over glaciers. No half measures.",
+];
+
+const SEASONS = [
+  { id: 'late-june',   emoji: '🌸', label: 'Late June',        desc: 'Turquoise lakes, long evenings, light snow still on the peaks. Active and full of energy.' },
+  { id: 'early-sept',  emoji: '🍂', label: 'Early September',  desc: 'Golden larches, fewer crowds, elk doing dramatic things. This is the one.', recommended: true },
+  { id: 'july-aug',    emoji: '☀️', label: 'July–August',       desc: "Busy. Beautiful. Book everything months ahead or you will regret it." },
+  { id: 'winter',      emoji: '❄️', label: 'Winter (Jan–Feb)',  desc: 'A completely different trip. Cosy, snowy, almost surreally beautiful.' },
+];
+
+// ─── Output data ──────────────────────────────────────────────────────────────
+const NIGHTS = {
+  14: { calgary:1, banff:2, 'lake-louise':1, icefields:0, jasper:2, whistler:0, vancouver:3 },
+  21: { calgary:1, banff:3, 'lake-louise':2, icefields:1, jasper:3, whistler:0, vancouver:4 },
+  28: { calgary:2, banff:4, 'lake-louise':3, icefields:1, jasper:4, whistler:3, vancouver:4 },
+};
+
+const PACE_NOTES = {
+  14: "14 days is the highlight reel — you'll move faster than ideal but you won't miss the essentials.",
+  21: "21 days gives you room to breathe. You can actually linger.",
+  28: "28 days is a proper adventure. You'll come back a different person. Pack more socks.",
+};
+
+const ACCOMMODATION = {
+  calgary: [
+    'Airbnb in Kensington neighbourhood — self-catering, well located, feels properly local',
+    'Hotel Arts — boutique, great location, rooftop pool',
+    'Hotel Le Germain — sleek, design-led, excellent breakfast',
+    'Hotel Le Germain suite — the upgraded room, exceptional service',
+  ],
+  banff: [
+    'Tunnel Mountain Resort (cabins, great value) or self-catering Airbnb in town',
+    'Moose Hotel & Suites — rooftop hot tubs, central, very good',
+    'Fairmont Banff Springs — iconic castle hotel. The splurge is worth it.',
+    'Fairmont Banff Springs, castle-view suite — the full experience',
+  ],
+  'lake-louise': [
+    'Lake Louise Inn (solid, no frills, well located) or Airbnb in nearby Canmore',
+    'Paradise Lodge & Bungalows — charming, good value for the area',
+    'Post Hotel & Spa — Relais & Châteaux, genuinely exceptional',
+    'Fairmont Chateau Lake Louise — right on the lake. Iconic. Genuinely special.',
+  ],
+  jasper: [
+    'Jasper Downtown Hostel private room or Pine Bungalows (simple cabins)',
+    'Crimson Jasper Hotel — well positioned, comfortable, good restaurant',
+    'Fairmont Jasper Park Lodge — lakeside lodges, outstanding setting',
+    'Fairmont Jasper Park Lodge, lakeside cabin suite — the full wilderness lodge experience',
+  ],
+  whistler: [
+    'Airbnb in Whistler Village — self-catering, great trail access',
+    'Summit Lodge Boutique Hotel — central, good value, boutique',
+    'Nita Lake Lodge — lakeside, beautiful, excellent',
+    'Fairmont Chateau Whistler — flagship mountain resort, exceptional',
+  ],
+  vancouver: [
+    'Airbnb in Mount Pleasant or Commercial Drive — self-catering, local neighbourhood feel',
+    'Loden Hotel — boutique, Coal Harbour, excellent service',
+    'Rosewood Hotel Georgia — historic, beautiful, central',
+    'Fairmont Pacific Rim — harbour views, exceptional (then Wedgewood for your last 2 nights)',
+  ],
+};
+
+const WILDLIFE_SEASONAL = {
+  calgary: {
+    'late-june':  'Urban hawks nesting, the occasional bold coyote. Long golden evenings — wildlife is active late.',
+    'early-sept': 'Urban hawks and coyotes. The elk rut is beginning — you might hear them even on the city outskirts at dawn.',
+    'july-aug':   'Urban hawks, coyotes, the city buzzing. Wildlife is subtler here than what comes next.',
+    'winter':     'City wildlife is quieter in winter. Hawks still around. Snow transforms the Rockies visible on the horizon.',
+  },
+  banff: {
+    'late-june':  'Elk calving — keep respectful distance from mothers. Bears freshly emerged, active and hungry. Dawn drives on Vermilion Lakes road are exceptional.',
+    'early-sept': 'Elk rut is on. Bulls bugling at dawn and dusk, antlers clashing. Genuinely wild. Bears foraging hard before winter. Best wildlife viewing of the year.',
+    'july-aug':   'Elk in town daily. Bears on mountain slopes. Ground squirrels without shame. Go early on popular trails to avoid crowds pushing wildlife off.',
+    'winter':     'Elk still wander town — easier to spot against snow. Wolves occasionally on valley floors. Hot springs are transcendent in cold weather.',
+  },
+  'lake-louise': {
+    'late-june':  'Ground squirrels fearless as ever. Some higher trails still snowbound — check Parks Canada conditions. Bears newly active; carry spray.',
+    'early-sept': 'Bears above treeline eating berries before hibernation. Moose near wetlands. Golden larches beginning mid-September — extraordinary backdrop.',
+    'july-aug':   'Ground squirrels, marmots, occasional bears above treeline. Moraine Lake is at its busiest — shuttle reservation required; arrive before 6am if self-driving.',
+    'winter':     'Lake frozen and extraordinary. Elk below treeline. Ski resort open. Moraine Lake road closed — accessible by snowshoe only.',
+  },
+  icefields: {
+    'late-june':  'Mountain goats on cliff faces, bighorn sheep near roadsides, waterfalls at full snowmelt volume. Genuine chance of a bear on every stretch.',
+    'early-sept': 'Prime wildlife corridor — bears, wolves, and elk all active. Pull over at every viewpoint. September light on the Parkway is something else entirely.',
+    'july-aug':   'Mountain goats, bighorn sheep, bears, occasional wolves. Busiest time on the road — leave early to beat traffic and get the wildlife sightings.',
+    'winter':     'Check road conditions before you go. Carry chains. Mountain goats visible near roadside. Snow-covered glaciers look extraordinary. Fewer people — the Parkway almost to yourself.',
+  },
+  jasper: {
+    'late-june':  'Elk, deer, bears, coyotes — best wildlife spotting of the trip. Long golden evenings extend the golden hour for wildlife drives.',
+    'early-sept': 'Outstanding. The elk rut around the townsite at dawn is genuinely unforgettable — bugling, clashing, dramatic. Bears fattening before winter. Dark skies at their absolute best.',
+    'july-aug':   'Excellent wildlife all around. Dawn and dusk drives on the Maligne Lake road are exceptional. Bears regularly spotted from the road.',
+    'winter':     'Elk in town all winter. Wolves occasionally visible. Marmot Basin ski resort open. Miette Hot Springs — do not skip.',
+  },
+  whistler: {
+    'late-june':  'Black bears near town, active and food-focused. Eagles overhead. Wildflowers on alpine trails.',
+    'early-sept': 'Black bears foraging berries before winter. Eagles and hawks on thermals. Best season for wildlife along Valley Trail.',
+    'july-aug':   'Black bears most active in summer. Eagles overhead. Marmots on the alpine terrain above the gondola.',
+    'winter':     'Wildlife quieter. Skiing is the main event — Whistler Blackcomb is world-class.',
+  },
+  vancouver: {
+    'late-june':  '🐋 WHALE WATCHING — orca and humpback season in full swing. Half-day tour from the harbour. Book ahead. Also: seals in the harbour, bald eagles over Stanley Park.',
+    'early-sept': '🐋 WHALE WATCHING — September is peak orca season. Half-day tour from the harbour. Non-negotiable. Book the moment you arrive.',
+    'july-aug':   '🐋 WHALE WATCHING — peak season. Book your tour immediately on arrival. Seals, bald eagles, and herons in Stanley Park all summer.',
+    'winter':     'Whale watching not running in winter. Grey whales occasionally visible from shore. Seals in the harbour year-round. Stanley Park is beautiful and blissfully uncrowded.',
+  },
+};
+
+const BEST_VIEWPOINT = {
+  calgary:       'Western edge of the city at sunset — the full wall of the Rockies on the horizon.',
+  banff:         'Vermilion Lakes at sunrise or sunset. Mount Rundle reflected in still water — one of the great views on Earth. Go at golden hour without fail.',
+  'lake-louise': 'Moraine Lake at dawn — be there before 7am. The Valley of the Ten Peaks in morning light is better in person than any photo has ever suggested.',
+  icefields:     'Peyto Lake lookout — the wolf-head shaped turquoise lake from above. Stop here no matter what. It takes ten minutes and is extraordinary.',
+  jasper:        'Maligne Lake and Spirit Island, by boat or canoe. This is where Jasper earns its reputation.',
+  whistler:      'Peak 2 Peak Gondola at sunset — glaciers and Coast Mountains stretching to the horizon.',
+  vancouver:     'Cypress Mountain lookout at sunset — city, ocean, and mountains simultaneously. You\'ll understand immediately why people never leave.',
+};
+
+const DRIVING_NOTES = {
+  calgary:       'Calgary → Banff: 128km, about 90 minutes on the Trans-Canada. Easy drive — the Rockies appear in the windscreen around Cochrane and keep getting bigger. Playlist: something with guitars.',
+  banff:         'Banff → Lake Louise: 60km, 45 minutes. Take the Bow Valley Parkway (Hwy 1A) instead of the Trans-Canada — slower, wilder, far better.',
+  'lake-louise': 'Lake Louise → Jasper via Icefields Parkway: 290km, 4–5 hours without stops. Plan for a full day. This is the drive.',
+  icefields:     '230km of two-lane highway. Budget a full day and stop liberally. Fuel up in Lake Louise before you leave — services on the Parkway are minimal.',
+  jasper:        null,
+  whistler:      null,
+  vancouver:     null,
+};
+
+const SEASON_INTRO = {
+  'late-june':  'Late June means peak turquoise on the lakes, long evenings with sunset around 10pm, and high energy. Some higher trails may still carry snow — which just adds drama.',
+  'early-sept': 'Early September is the one everyone who\'s been recommends. Golden larch trees, the elk rut beginning (genuinely dramatic), fewer crowds, cold mornings, warm days. Peak conditions.',
+  'july-aug':   'July–August is peak season — the best weather, everything fully open, genuinely spectacular. Book accommodation, Moraine Lake shuttles, and popular restaurants well ahead. The planning pays off.',
+  'winter':     'A completely different Canada. Frozen lakes, snow-covered peaks, hot springs that feel transcendent in cold air. Skiing at Lake Louise and Marmot Basin in Jasper. Whale watching isn\'t running from Vancouver in winter — the city becomes about markets, food, and cosy luxury instead.',
+};
+
+const buildDestinations = (selections) => {
+  const { duration, budget, season, vibes, transport } = selections;
+  const d = duration || 21;
+  const b = budget !== undefined ? budget : 1;
+  const s = season || 'early-sept';
+  const n = NIGHTS[d] || NIGHTS[21];
+  const hasDrive = (transport || []).includes('drive');
+  const hasTrain = (transport || []).includes('train');
+
+  const BASE = [
+    {
+      id: 'calgary', name: 'Calgary', tagline: 'Friendlier than it looks on a map',
+      unsplash: 'calgary,alberta,skyline',
+      why: ['Gateway to the Rockies', 'Surprisingly great food scene', 'Excellent street art'],
+      dontMiss: ['17th Ave strip', 'Studio Bell music museum', 'The river walk', 'The view of the Rockies from the edge of the city'],
+      eat: [
+        { name: 'Pulcinella',      desc: 'Wood-fired pizza, proper veggie options' },
+        { name: 'Kensington Pub',  desc: 'Laid-back, great veggie menu' },
+        { name: "Naina's Kitchen", desc: 'Indian, genuinely excellent' },
+      ],
+      personality: "Everyone flies through Calgary and then wishes they'd stayed longer. Don't be everyone.",
+    },
+    {
+      id: 'banff', name: 'Banff', tagline: 'So beautiful it feels made up',
+      unsplash: 'banff,mountains,canada',
+      why: ['Walkable alpine town', 'World-class hiking literally outside the door', 'A gondola that does all the hard work'],
+      dontMiss: ['Banff Gondola', 'Johnston Canyon', 'Vermilion Lakes at sunset', 'Bow River walk'],
+      eat: [
+        { name: 'Nourish Bistro',        desc: 'Outstanding vegetarian restaurant — this is the one' },
+        { name: 'The Bear Street Tavern', desc: 'Good veggie options, laid-back vibe' },
+        { name: 'Whitebark Cafe',         desc: 'Specialty coffee, excellent breakfast' },
+      ],
+      personality: "The elk have more confidence than most people you'll ever meet. Admire them from a respectful distance.",
+    },
+    {
+      id: 'lake-louise', name: 'Lake Louise', tagline: 'Yes, it actually looks like that',
+      unsplash: 'lake,louise,turquoise,glacier',
+      why: ['Moraine Lake sunrise', 'Canoeing on an impossibly blue lake', 'A tea house you hike to'],
+      dontMiss: [
+        "Moraine Lake (go very early — you'll thank yourself)",
+        'Lake Louise canoe',
+        'Plain of Six Glaciers hike',
+        'Agnes Tea House',
+        ...(d === 28 ? ['Day trip to Yoho National Park — Emerald Lake and Natural Bridge'] : []),
+      ],
+      eat: [
+        { name: "Laggan's Mountain Bakery",      desc: 'Best breakfast in the mountains' },
+        { name: 'Deer Lodge restaurant',          desc: 'Cosy, great veggie options' },
+        { name: 'Lake Louise Station Restaurant', desc: 'Historic building, lovely atmosphere' },
+      ],
+      personality: "Moraine Lake looks like someone turned the saturation up. They didn't. That's just Canada showing off.",
+    },
+    {
+      id: 'icefields', name: 'Icefields Parkway', tagline: "The best drive you'll ever do",
+      unsplash: 'icefields,parkway,glacier,rockies',
+      why: ['230km of the most dramatic scenery on Earth', 'Glaciers, waterfalls, and mountain passes', "The kind of drive you'll talk about for years"],
+      dontMiss: ['Peyto Lake lookout (wolf-head shaped — look it up)', 'Athabasca Glacier walk', 'Sunwapta Falls', 'Athabasca Falls'],
+      eat: [{ name: 'Pack a picnic from Banff', desc: "The Icefields Centre has limited options and this is not the day to compromise on lunch" }],
+      personality: "This is not a road you rush. Stop at everything. It's all worth it. Yes, even that one.",
+    },
+    {
+      id: 'jasper', name: 'Jasper', tagline: "Banff's quieter, wilder cousin",
+      unsplash: 'jasper,national,park,mountains',
+      why: ['Fewer crowds, more remote feel', "One of the world's best Dark Sky Preserves", 'Best wildlife spotting of the whole trip'],
+      dontMiss: ['Maligne Lake and Spirit Island', 'Stargazing (it earns the hype)', 'Miette Hot Springs', 'Wildlife drives at dawn and dusk'],
+      eat: [
+        { name: "Coco's Cafe",              desc: 'Beloved local spot, excellent veggie food' },
+        { name: 'Jasper Brewing Co',         desc: 'Solid pub food, veggie options' },
+        { name: 'Something Else Restaurant', desc: 'Varied menu, reliably good' },
+      ],
+      personality: "Jasper is where the trip slows down and properly sinks in. That feeling you've been chasing? It's here.",
+    },
+    ...(d === 28 ? [{
+      id: 'whistler', name: 'Whistler', tagline: "The mountains aren't done with you yet",
+      unsplash: 'whistler,mountain,ski,village',
+      why: ['World-class mountain scenery a step beyond Jasper', 'A village that actually works as a place', 'Sea to Sky Gondola is genuinely extraordinary'],
+      dontMiss: ['Valley of the Five Lakes drive', 'Lost Lake trail', 'Village walking', 'Sea to Sky Gondola'],
+      eat: [
+        { name: 'Araxi Restaurant',  desc: 'Excellent veggie options, a proper special dinner' },
+        { name: 'Peaked Pies',       desc: 'Casual, great, good pies' },
+        { name: 'Green Moustache',   desc: 'Plant-based cafe, genuinely brilliant' },
+      ],
+      personality: "Whistler is what happens when a ski resort actually tries to be a proper place. It works.",
+    }] : []),
+    {
+      id: 'vancouver', name: 'Vancouver', tagline: "Mountains behind you. Ocean in front. You've earned this.",
+      unsplash: 'vancouver,skyline,ocean,mountains',
+      why: ['Stanley Park, Granville Island, extraordinary food', 'The ocean and the mountains, together', "One of the world's genuinely great cities"],
+      dontMiss: ['Stanley Park seawall (cycle the whole thing)', 'Granville Island market', 'Gastown', 'Capilano Suspension Bridge'],
+      eat: [
+        { name: 'The Acorn',     desc: 'Outstanding vegetarian fine dining — book ahead, this is a special dinner' },
+        { name: 'Virtuous Pie',  desc: 'Plant-based pizza, genuinely brilliant' },
+        { name: 'Fable Kitchen', desc: 'Seasonal, local, excellent veggie options' },
+      ],
+      personality: "Vancouver is the kind of city that makes you quietly wonder why you live where you live.",
+    },
+  ];
+
+  return BASE.map(dest => {
+    const isIcefields = dest.id === 'icefields';
+    const noDriverNote = !hasDrive
+      ? (isIcefields
+          ? 'No car needed: organised guided tours cover the full Parkway from both Banff and Jasper. Brewster/Pursuit and several independents run excellent full-day tours with stops at all key viewpoints.'
+          : dest.id === 'lake-louise'
+            ? 'Moraine Lake requires a Parks Canada shuttle reservation — no need to drive. Book at recreation.gc.ca well ahead. Roam Transit connects Banff and Lake Louise.'
+            : null)
+      : null;
+
+    const trainNote = hasTrain && isIcefields
+      ? '🚂 Rocky Mountaineer alternative: instead of driving, the Rocky Mountaineer train runs Banff/Jasper through to Vancouver via Kamloops over two days. Premium but spectacular — two days of scenery from a glass-domed coach. A genuine once-in-a-lifetime option.'
+      : null;
+
+    const cosyNote = (vibes || []).includes('cosy') && (dest.id === 'banff' || dest.id === 'jasper')
+      ? (dest.id === 'banff' ? 'Banff Upper Hot Springs: worth it in any season, essential in colder months. Ask your accommodation about fireplace rooms.' : 'Miette Hot Springs is the hottest in the Canadian Rockies. In the evening, in the mountains, with the stars out — one of the great experiences of this trip.')
+      : null;
+
+    return {
+      ...dest,
+      nights: n[dest.id] || 0,
+      stay: (ACCOMMODATION[dest.id] || [])[b] || null,
+      wildlife: (WILDLIFE_SEASONAL[dest.id] || {})[s] || '',
+      whaleSpecial: dest.id === 'vancouver' && s !== 'winter',
+      viewpoint: BEST_VIEWPOINT[dest.id] || null,
+      drivingNote: hasDrive ? (DRIVING_NOTES[dest.id] || null) : null,
+      noDriverNote,
+      trainNote,
+      cosyNote,
+      paceNote: PACE_NOTES[d],
+    };
+  });
+};
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'canada-martha-v1';
+
+const saveState = (step, selections) => {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, selections, ts: Date.now() })); } catch {}
+};
+
+const loadState = () => {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+};
+
+const clearState = () => {
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+};
+
+// ─── Shared UI ────────────────────────────────────────────────────────────────
+// Specific Unsplash photo IDs for hero images — reliable, pre-vetted landscape shots.
+// For destination cards we use loremflickr (keyword-search); for heroes we pin a specific photo.
+const PHOTO_IDS = {
+  'hero-welcome': '1501854140801-50d01698950b', // Peyto Lake panorama, Canadian Rockies
+  'hero-output':  '1464822759023-fed622ff2c3b', // Rocky Mountain forest + peaks
+  'wedgewood':    '1551882547-ff40c63fe2fa',    // Luxury hotel interior
+};
+
+function UnsplashImage({ keyword, photoId, className, alt }) {
+  const [status, setStatus] = useState('loading');
+  // photoId → direct Unsplash URL (reliable, location-specific)
+  // keyword → loremflickr keyword search (good for destination cards)
+  const lock = keyword ? keyword.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 900 + 1, 7) : 0;
+  const src = photoId
+    ? `https://images.unsplash.com/photo-${photoId}?w=800&h=500&fit=crop&q=80`
+    : `https://loremflickr.com/800/500/${keyword}?lock=${lock}`;
+
+  return (
+    <div className={`relative overflow-hidden bg-stone-100 ${className}`}>
+      {status === 'loading' && <div className="absolute inset-0 skeleton" />}
+      {status === 'error' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-stone-200">
+          <span className="text-stone-400 text-3xl">🏔️</span>
+        </div>
+      )}
+      <img
+        src={src}
+        alt={alt}
+        onLoad={() => setStatus('loaded')}
+        onError={() => setStatus('error')}
+        className={`w-full h-full object-cover transition-opacity duration-700 ${status === 'loaded' ? 'opacity-100' : 'opacity-0'}`}
+      />
+    </div>
+  );
+}
+
+function ProgressBar({ step }) {
+  const pct = (step / TOTAL_WIZARD_STEPS) * 100;
+  return (
+    <div className="fixed top-0 left-0 right-0 z-50 h-[3px] bg-stone-200">
+      <div className="h-full transition-all duration-500 ease-out" style={{ width: `${pct}%`, backgroundColor: BRAND }} />
+    </div>
+  );
+}
+
+function NavRow({ onBack, onNext, nextLabel = 'Continue →', nextDisabled = false, showBack = true }) {
+  return (
+    <div className="flex justify-between items-center mt-10">
+      {showBack ? (
+        <button onClick={onBack} className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-stone-500 font-medium hover:text-stone-700 hover:bg-stone-100 transition-all text-sm">
+          ← Back
+        </button>
+      ) : <div />}
+      <button
+        onClick={onNext}
+        disabled={nextDisabled}
+        className={`px-8 py-3 rounded-xl font-semibold text-sm transition-all ${nextDisabled ? 'bg-stone-200 text-stone-400 cursor-not-allowed' : 'text-white shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0'}`}
+        style={!nextDisabled ? { backgroundColor: BRAND } : {}}
+      >
+        {nextLabel}
+      </button>
+    </div>
+  );
+}
+
+function StepLabel({ step }) {
+  return <p className="text-xs font-semibold text-stone-400 uppercase tracking-widest mb-6">Step {step} of {TOTAL_WIZARD_STEPS}</p>;
+}
+
+function WizardWrap({ children }) {
+  return (
+    <div className="min-h-screen pt-8 pb-16">
+      <div className="max-w-2xl mx-auto px-5 fade-in">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 0: Welcome ──────────────────────────────────────────────────────────
+function StepWelcome({ onNext }) {
+  return (
+    <div className="min-h-screen flex flex-col fade-in">
+      <div className="relative h-72 sm:h-96 md:h-[28rem] overflow-hidden flex-shrink-0">
+        <UnsplashImage photoId={PHOTO_IDS['hero-welcome']} className="absolute inset-0 h-full w-full" alt="Canadian Rockies" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/75" />
+        <div className="absolute bottom-0 left-0 right-0 px-8 pb-10">
+          <h1 className="font-serif text-5xl sm:text-6xl font-bold text-white mb-1 leading-tight drop-shadow-sm">
+            Canada,<br/>with Martha
+          </h1>
+        </div>
+      </div>
+
+      <div className="flex-1 flex items-start">
+        <div className="max-w-xl mx-auto px-6 py-12 w-full">
+          <p className="font-serif text-2xl text-stone-700 mb-5 leading-snug">
+            Someone thought you might like this. They were right.
+          </p>
+          <p className="text-stone-500 text-lg leading-relaxed mb-10">
+            This isn't a generic travel website. It's a trip builder made for you — based on what you actually like, what you won't put up with, and how long you can disappear for. Let's plan something brilliant.
+          </p>
+          <button
+            onClick={onNext}
+            className="px-9 py-4 rounded-2xl text-white font-semibold text-lg shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all"
+            style={{ backgroundColor: BRAND }}
+          >
+            Let's go 🍁
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 1: Vibe Check ───────────────────────────────────────────────────────
+function StepVibes({ selections, onUpdate, onNext, onBack }) {
+  const selected = selections.vibes || [];
+  const toggle = (id) => {
+    const next = selected.includes(id) ? selected.filter(v => v !== id) : [...selected, id];
+    onUpdate({ vibes: next });
+  };
+
+  return (
+    <WizardWrap>
+      <StepLabel step={1} />
+      <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-800 mb-2">What kind of trip are you after, Martha?</h2>
+      <p className="text-stone-500 mb-9">Pick everything that appeals. Canada can do all of it.</p>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        {VIBES.map(v => {
+          const on = selected.includes(v.id);
+          return (
+            <button key={v.id} onClick={() => toggle(v.id)}
+              className={`text-left p-5 rounded-2xl border-2 transition-all card-lift ${on ? 'selected-card' : 'bg-white border-stone-200 hover:border-stone-300'}`}>
+              <div className="text-3xl mb-2">{v.emoji}</div>
+              <div className="font-semibold text-stone-800 mb-1">{v.label}</div>
+              <div className="text-sm text-stone-500 leading-snug">{v.desc}</div>
+              {on && <div className="mt-3 w-5 h-5 rounded-full flex items-center justify-center" style={{backgroundColor: BRAND}}>
+                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>}
+            </button>
+          );
+        })}
+      </div>
+
+      <NavRow onBack={onBack} onNext={onNext} nextDisabled={selected.length === 0} />
+    </WizardWrap>
+  );
+}
+
+// ─── Step 2: Transport ────────────────────────────────────────────────────────
+function StepTransport({ selections, onUpdate, onNext, onBack }) {
+  const selected = selections.transport || [];
+  const toggle = (id) => {
+    const next = selected.includes(id) ? selected.filter(t => t !== id) : [...selected, id];
+    onUpdate({ transport: next });
+  };
+
+  return (
+    <WizardWrap>
+      <StepLabel step={2} />
+      <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-800 mb-2">How do you want to get there and move around?</h2>
+      <p className="text-stone-500 mb-9">Tick everything you're happy with. No judgement. (Some judgement.)</p>
+
+      <div className="space-y-3 mb-6">
+        {TRANSPORT.map(t => {
+          const on = selected.includes(t.id);
+          return (
+            <button key={t.id} onClick={() => toggle(t.id)}
+              className={`w-full text-left p-5 rounded-2xl border-2 flex items-center gap-4 transition-all ${on ? 'selected-card' : 'bg-white border-stone-200 hover:border-stone-300'}`}>
+              <span className="text-3xl flex-shrink-0">{t.emoji}</span>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-stone-800">{t.label}</div>
+                <div className="text-sm text-stone-500">{t.desc}</div>
+              </div>
+              <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 border-2 transition-all ${on ? 'border-transparent' : 'border-stone-300'}`}
+                style={on ? {backgroundColor: BRAND} : {}}>
+                {on && <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+        <p className="text-sm text-amber-800">
+          <span className="font-semibold">Heads up:</span> some of the best bits of Canada require a car. If you're happy to drive (automatic), you unlock the whole Rockies road trip.
+        </p>
+      </div>
+
+      <NavRow onBack={onBack} onNext={onNext} nextDisabled={selected.length === 0} />
+    </WizardWrap>
+  );
+}
+
+// ─── Step 3: Duration ─────────────────────────────────────────────────────────
+function StepDuration({ selections, onUpdate, onNext, onBack }) {
+  const dur = selections.duration || 21;
+
+  return (
+    <WizardWrap>
+      <StepLabel step={3} />
+      <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-800 mb-2">How much time are we talking?</h2>
+      <p className="text-stone-500 mb-9">Every version of this trip is a good one. One is just better.</p>
+
+      <div className="grid grid-cols-3 gap-3">
+        {DURATIONS.map(d => {
+          const on = dur === d.value;
+          return (
+            <button key={d.value} onClick={() => onUpdate({ duration: d.value })}
+              className={`p-5 rounded-2xl border-2 text-center transition-all card-lift ${on ? 'selected-card' : 'bg-white border-stone-200 hover:border-stone-300'}`}>
+              <div className="font-bold text-stone-800 text-lg mb-1">{d.label}</div>
+              <div className="text-xs text-stone-500 leading-snug">{d.desc}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <NavRow onBack={onBack} onNext={onNext} />
+    </WizardWrap>
+  );
+}
+
+// ─── Step 4: Budget ───────────────────────────────────────────────────────────
+function StepBudget({ selections, onUpdate, onNext, onBack }) {
+  const budget = selections.budget !== undefined ? selections.budget : 1;
+
+  return (
+    <WizardWrap>
+      <StepLabel step={4} />
+      <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-800 mb-2">How are we thinking about money on this one?</h2>
+      <p className="text-stone-500 mb-10">Be honest. Canada will spend whatever you let it.</p>
+
+      <div className="bg-white rounded-2xl border border-stone-200 p-6 mb-5">
+        <div className="flex justify-around mb-6">
+          {BUDGETS.map((b, i) => (
+            <div key={i} className={`text-center transition-all duration-200 ${i === budget ? 'scale-110' : 'opacity-35 scale-95'}`}>
+              <div className="text-3xl mb-1">{b.emoji}</div>
+              <div className="text-[10px] font-semibold text-stone-600 hidden sm:block leading-tight max-w-[70px]">{b.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <input type="range" min={0} max={3} value={budget}
+          onChange={e => onUpdate({ budget: parseInt(e.target.value) })}
+          className="w-full mb-4" />
+
+        <div className="text-center">
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold text-white" style={{backgroundColor: BRAND}}>
+            {BUDGETS[budget].emoji} {BUDGETS[budget].label}
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-stone-50 border border-stone-200 p-5 mb-2">
+        <p className="text-stone-600 text-sm leading-relaxed">{BUDGET_BLURBS[budget]}</p>
+      </div>
+
+      <NavRow onBack={onBack} onNext={onNext} />
+    </WizardWrap>
+  );
+}
+
+// ─── Step 5: Season ───────────────────────────────────────────────────────────
+function StepSeason({ selections, onUpdate, onNext, onBack }) {
+  const season = selections.season;
+
+  return (
+    <WizardWrap>
+      <StepLabel step={5} />
+      <h2 className="font-serif text-3xl sm:text-4xl font-bold text-stone-800 mb-2">When could you actually go?</h2>
+      <p className="text-stone-500 mb-9">Different seasons, completely different Canada.</p>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        {SEASONS.map(s => {
+          const on = season === s.id;
+          return (
+            <button key={s.id} onClick={() => onUpdate({ season: s.id })}
+              className={`relative text-left p-5 rounded-2xl border-2 transition-all card-lift ${on ? 'selected-card' : 'bg-white border-stone-200 hover:border-stone-300'}`}>
+              {s.recommended && (
+                <div className="absolute top-3 right-3 bg-amber-400 text-amber-900 text-[10px] font-bold px-2 py-1 rounded-full">
+                  ⭐ Most recommended
+                </div>
+              )}
+              <div className="text-3xl mb-2">{s.emoji}</div>
+              <div className="font-semibold text-stone-800 mb-1 pr-24">{s.label}</div>
+              <div className="text-sm text-stone-500 leading-snug">{s.desc}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <NavRow onBack={onBack} onNext={onNext} nextLabel="See my trip ✨" nextDisabled={!season} />
+    </WizardWrap>
+  );
+}
+
+// ─── Output: Destination Card ─────────────────────────────────────────────────
+function DestCard({ dest, vibes }) {
+  const wantWildlife = vibes.includes('wildlife');
+  const wantFood     = vibes.includes('food');
+  const wantScenery  = vibes.includes('scenery');
+  const wantCosy     = vibes.includes('cosy');
+
+  // Reorder eat/wildlife sections based on primary vibe
+  const flexOrder = wantWildlife ? ['wildlife', 'eat'] : ['eat', 'wildlife'];
+
+  const SectionWildlife = () => (
+    <div className="mb-5">
+      <h4 className="text-[11px] font-bold text-stone-400 uppercase tracking-widest mb-2">
+        {wantWildlife ? '🐾 Wildlife & scenery — priority viewing' : 'Wildlife & scenery'}
+      </h4>
+      <p className={`text-sm leading-relaxed ${dest.whaleSpecial ? 'font-semibold text-stone-800' : 'text-stone-600'}`}>
+        {dest.wildlife}
+      </p>
+      {wantWildlife && (
+        <p className="text-xs text-stone-400 italic mt-1.5">Best times: dawn and dusk. Early morning drives on the main valley roads pay real dividends.</p>
+      )}
+    </div>
+  );
+
+  const SectionEat = () => (
+    <div className="rounded-2xl bg-[#f3fcf8] border border-[#e8f7f2] p-5 mb-5">
+      <h4 className="text-[11px] font-bold uppercase tracking-widest mb-3" style={{color: BRAND}}>
+        {wantFood ? '🌿 Eat here — food first' : '🌿 Eat here'}
+      </h4>
+      <div className="space-y-2">
+        {dest.eat.map((e, i) => (
+          <div key={i} className="flex flex-wrap gap-x-1 text-sm">
+            <span className="font-semibold text-stone-800">{e.name}</span>
+            <span className="text-stone-500">— {e.desc}</span>
+          </div>
+        ))}
+      </div>
+      {wantFood && dest.id === 'banff'     && <p className="text-xs text-stone-500 italic mt-3">Banff's food scene punches well above its size. Nourish Bistro is worth a return visit.</p>}
+      {wantFood && dest.id === 'vancouver' && <p className="text-xs text-stone-500 italic mt-3">Vancouver has one of the best plant-based food scenes in North America. Book The Acorn now — it fills up.</p>}
+      {wantFood && dest.id === 'calgary'   && <p className="text-xs text-stone-500 italic mt-3">17th Ave is a genuinely excellent food corridor. Worth an evening wander with no particular plan.</p>}
+      {wantFood && dest.id === 'jasper'    && <p className="text-xs text-stone-500 italic mt-3">Jasper has fewer options than Banff, but Coco's is a genuine local gem — don't miss it.</p>}
+    </div>
+  );
+
+  const sections = { wildlife: SectionWildlife, eat: SectionEat };
+
+  return (
+    <article className="bg-white rounded-3xl overflow-hidden shadow-sm border border-stone-100 mb-8 fade-in">
+      {/* Hero */}
+      <div className="relative h-60 sm:h-72">
+        <UnsplashImage keyword={dest.unsplash} className="absolute inset-0 h-full w-full" alt={dest.name} />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="absolute bottom-5 left-6 right-6">
+          <div className="text-white/70 text-xs font-semibold uppercase tracking-widest mb-1">
+            {dest.nights === 0 ? 'Drive day' : `${dest.nights} night${dest.nights !== 1 ? 's' : ''}`}
+          </div>
+          <h3 className="font-serif text-3xl font-bold text-white leading-tight">{dest.name}</h3>
+          <p className="text-white/75 text-sm mt-1">{dest.tagline}</p>
+        </div>
+      </div>
+
+      <div className="p-6 sm:p-8">
+        {/* Epic scenery: best viewpoint at top */}
+        {wantScenery && dest.viewpoint && (
+          <div className="flex gap-3 rounded-2xl bg-stone-50 border border-stone-200 p-4 mb-5">
+            <span className="text-xl flex-shrink-0">🏔️</span>
+            <div>
+              <h4 className="text-[11px] font-bold text-stone-500 uppercase tracking-widest mb-1">Best viewpoint</h4>
+              <p className="text-sm text-stone-700 leading-snug">{dest.viewpoint}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Why + Don't miss grid */}
+        <div className="grid sm:grid-cols-2 gap-6 mb-6">
+          <div>
+            <h4 className="text-[11px] font-bold text-stone-400 uppercase tracking-widest mb-3">Why it's great</h4>
+            <ul className="space-y-2">
+              {dest.why.map((w, i) => (
+                <li key={i} className="text-sm text-stone-600 flex gap-2 leading-snug">
+                  <span className="font-bold mt-0.5 flex-shrink-0" style={{color: BRAND}}>→</span>{w}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="text-[11px] font-bold text-stone-400 uppercase tracking-widest mb-3">Don't miss</h4>
+            <ul className="space-y-2">
+              {dest.dontMiss.map((dm, i) => (
+                <li key={i} className="text-sm text-stone-600 flex gap-2 leading-snug">
+                  <span className="text-amber-400 flex-shrink-0 mt-0.5">★</span>{dm}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {/* Vibe-ordered: eat / wildlife */}
+        {flexOrder.map(key => { const S = sections[key]; return S ? <S key={key} /> : null; })}
+
+        {/* Stay here */}
+        {dest.stay && dest.id !== 'icefields' && (
+          <div className="mb-5">
+            <h4 className="text-[11px] font-bold text-stone-400 uppercase tracking-widest mb-1.5">
+              {wantCosy ? '🔥 Stay here (cabin & cosy priority)' : 'Stay here'}
+            </h4>
+            <p className="text-sm text-stone-700 leading-snug">{dest.stay}</p>
+            {dest.cosyNote && <p className="text-xs text-stone-500 italic mt-2">{dest.cosyNote}</p>}
+          </div>
+        )}
+
+        {/* Info panels */}
+        {dest.noDriverNote && (
+          <div className="flex gap-3 rounded-2xl bg-sky-50 border border-sky-100 p-4 mb-5">
+            <span className="flex-shrink-0 text-lg">🚌</span>
+            <p className="text-sm text-sky-800 leading-snug">{dest.noDriverNote}</p>
+          </div>
+        )}
+        {dest.trainNote && (
+          <div className="flex gap-3 rounded-2xl bg-violet-50 border border-violet-100 p-4 mb-5">
+            <span className="flex-shrink-0 text-lg">🚂</span>
+            <p className="text-sm text-violet-800 leading-snug">{dest.trainNote}</p>
+          </div>
+        )}
+        {dest.drivingNote && (
+          <div className="flex gap-3 rounded-2xl bg-amber-50 border border-amber-100 p-4 mb-5">
+            <span className="flex-shrink-0 text-lg">🚗</span>
+            <p className="text-sm text-amber-800 leading-snug">{dest.drivingNote}</p>
+          </div>
+        )}
+
+        {/* Pace note */}
+        <p className="text-xs text-stone-400 italic mb-4">{dest.paceNote}</p>
+
+        {/* Personality line */}
+        <div className="pt-4 border-t border-stone-100">
+          <p className="font-serif italic text-stone-500 text-sm leading-relaxed">{dest.personality}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ─── Output: Treat from Fil ────────────────────────────────────────────────────
+function TreatCard() {
+  return (
+    <article className="treat-gradient rounded-3xl overflow-hidden border-2 border-amber-200 shadow-md mb-8 fade-in relative">
+      <div className="absolute top-0 right-0 m-4 z-10">
+        <div className="bg-amber-400 text-amber-900 text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
+          🎁 A surprise
+        </div>
+      </div>
+
+      <div className="relative h-56 sm:h-64">
+        <UnsplashImage photoId={PHOTO_IDS['wedgewood']} className="absolute inset-0 h-full w-full" alt="Wedgewood Hotel Vancouver" />
+        <div className="absolute inset-0 bg-gradient-to-t from-amber-900/50 via-transparent to-transparent" />
+      </div>
+
+      <div className="p-6 sm:p-8">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-amber-600 mb-2">One more thing 🍁</p>
+        <h3 className="font-serif text-2xl sm:text-3xl font-bold text-stone-800 mb-4 leading-snug">
+          The Wedgewood Hotel & Spa, Vancouver
+        </h3>
+        <p className="text-stone-700 leading-relaxed mb-5">
+          For your last two nights in Vancouver — this one's already sorted. The Wedgewood is family-owned, Relais & Châteaux, and one of the loveliest hotels in Canada. Every room has a private balcony. Turndown service comes with freshly baked cookies. The spa has a couples suite. Dinner at Bacchus restaurant downstairs is already booked.
+        </p>
+        <p className="font-serif italic text-amber-700 font-semibold">Some things are worth doing properly.</p>
+      </div>
+    </article>
+  );
+}
+
+// ─── Output Page ──────────────────────────────────────────────────────────────
+function OutputPage({ selections, onReset }) {
+  const duration = selections.duration || 21;
+  const budget   = selections.budget !== undefined ? selections.budget : 1;
+  const season   = selections.season || 'early-sept';
+  const vibes    = selections.vibes || [];
+  const transport = selections.transport || [];
+  const destinations = buildDestinations(selections);
+
+  const seasonLabel = SEASONS.find(s => s.id === season)?.label || 'your chosen season';
+  const budgetLabel = BUDGETS[budget]?.label?.toLowerCase() || '';
+  const hasDrive = transport.includes('drive');
+  const hasTrain = transport.includes('train');
+
+  const buildSummary = () => {
+    const durationWord = duration === 14 ? 'tight 14-day' : duration === 21 ? '21-day' : 'full 28-day';
+    const parts = [`A ${durationWord} route through western Canada for ${seasonLabel}.`];
+    parts.push(SEASON_INTRO[season]);
+    if (vibes.includes('wildlife')) parts.push("Wildlife is front and centre throughout — this route has some of the best spots in Canada.");
+    if (vibes.includes('food'))     parts.push("The vegetarian food scene out here is quietly exceptional, and this itinerary makes the most of it.");
+    if (vibes.includes('roadtrip')) parts.push("The Icefields Parkway — one of the world's great drives — sits right in the middle of the route.");
+    if (vibes.includes('cosy'))     parts.push("There's a good amount of cosy built in: cabins, hot springs, fires. This trip knows when to slow down.");
+    parts.push(`Budget is ${budgetLabel} — which suits this route well.`);
+    return parts.filter(Boolean).join(' ');
+  };
+
+  return (
+    <div>
+      {/* Hero */}
+      <div className="relative h-80 sm:h-[30rem] overflow-hidden">
+        <UnsplashImage photoId={PHOTO_IDS['hero-output']} className="absolute inset-0 h-full w-full" alt="Canadian Rockies" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/80" />
+        <div className="absolute bottom-0 left-0 right-0 px-6 sm:px-10 pb-10">
+          <div className="max-w-3xl mx-auto">
+            <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-4 leading-tight">
+              Here's your Canada, Martha.
+            </h1>
+            <p className="text-white/80 text-sm sm:text-base leading-relaxed max-w-2xl">
+              {buildSummary()}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Flights + transport callout */}
+      <div className="bg-sky-50 border-b border-sky-100">
+        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-6 space-y-5">
+          <div className="flex gap-4">
+            <div className="text-2xl flex-shrink-0">✈️</div>
+            <div>
+              <div className="font-semibold text-sky-900 mb-1">Getting there</div>
+              <p className="text-sky-800 text-sm leading-relaxed">
+                Fly into Calgary, out of Vancouver — no doubling back, no wasted days. Virgin Atlantic fly Heathrow → Toronto with onward connections to Calgary via WestJet. Your companion voucher could cover both of you on the transatlantic leg — worth checking before you book anything else.
+              </p>
+            </div>
+          </div>
+          {!hasDrive && (
+            <div className="flex gap-4 pt-4 border-t border-sky-200">
+              <div className="text-2xl flex-shrink-0">🚌</div>
+              <div>
+                <div className="font-semibold text-sky-900 mb-1">Getting around without a car</div>
+                <p className="text-sky-800 text-sm leading-relaxed">
+                  Banff Airporter runs Calgary → Banff. Roam Transit connects Banff and Lake Louise. The Icefields Parkway is best done on an organised tour (Brewster/Pursuit or similar). Moraine Lake requires a Parks Canada shuttle reservation. It's all doable — just book ahead of time.
+                </p>
+              </div>
+            </div>
+          )}
+          {hasTrain && (
+            <div className="flex gap-4 pt-4 border-t border-sky-200">
+              <div className="text-2xl flex-shrink-0">🚂</div>
+              <div>
+                <div className="font-semibold text-sky-900 mb-1">Rocky Mountaineer — worth knowing about</div>
+                <p className="text-sky-800 text-sm leading-relaxed">
+                  The Rocky Mountaineer train runs Calgary → Vancouver via Banff, Lake Louise, and Kamloops over two days. Premium pricing, but the scenery from a glass-domed coach through the Rockies is extraordinary. A genuine once-in-a-lifetime alternative to driving — especially if you selected train as a preferred way to travel.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Destination cards */}
+      <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10">
+        {destinations.map(d => <DestCard key={d.id} dest={d} vibes={vibes} />)}
+        <TreatCard />
+
+        <div className="text-center pt-4 pb-8">
+          <button onClick={onReset}
+            className="px-7 py-3 rounded-xl border-2 border-stone-300 text-stone-500 font-medium text-sm hover:border-stone-400 hover:text-stone-700 transition-all">
+            Start again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Return Visitor ───────────────────────────────────────────────────────────
+function ReturnPrompt({ onContinue, onRestart }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6 fade-in">
+      <div className="text-center max-w-sm">
+        <div className="text-5xl mb-6">🍁</div>
+        <h2 className="font-serif text-3xl font-bold text-stone-800 mb-3">Welcome back, Martha.</h2>
+        <p className="text-stone-500 mb-8 text-lg">Pick up where you left off?</p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <button onClick={onContinue}
+            className="px-7 py-3 rounded-xl text-white font-semibold shadow-sm hover:shadow-md transition-all"
+            style={{ backgroundColor: BRAND }}>
+            Continue planning
+          </button>
+          <button onClick={onRestart}
+            className="px-7 py-3 rounded-xl border-2 border-stone-300 text-stone-600 font-medium hover:border-stone-400 transition-all">
+            Start fresh
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── App ──────────────────────────────────────────────────────────────────────
+const DEFAULT_SELECTIONS = { vibes: [], transport: [], duration: 21, budget: 1, season: null };
+
+function App() {
+  const [phase, setPhase] = useState('boot'); // boot | return | wizard | output
+  const [step, setStep] = useState(0); // 0=welcome, 1-5=wizard, (6=output handled via phase)
+  const [selections, setSelections] = useState(DEFAULT_SELECTIONS);
+  const [savedState, setSavedState] = useState(null);
+
+  useEffect(() => {
+    const saved = loadState();
+    if (saved && saved.step >= 0) {
+      setSavedState(saved);
+      setPhase('return');
+    } else {
+      setPhase('wizard');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (phase === 'wizard' && step > 0) saveState(step, selections);
+    if (phase === 'output') saveState('output', selections);
+  }, [phase, step, selections]);
+
+  const update = (patch) => setSelections(prev => ({ ...prev, ...patch }));
+  const next = () => {
+    if (step === 5) { setPhase('output'); }
+    else { setStep(s => s + 1); }
+  };
+  const back = () => {
+    if (phase === 'output') { setPhase('wizard'); setStep(5); }
+    else { setStep(s => Math.max(0, s - 1)); }
+  };
+  const reset = () => {
+    clearState();
+    setSelections(DEFAULT_SELECTIONS);
+    setStep(0);
+    setPhase('wizard');
+  };
+
+  if (phase === 'boot') {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-stone-200 text-5xl animate-pulse">🍁</div>
+      </div>
+    );
+  }
+
+  if (phase === 'return') {
+    return (
+      <div className="bg-[#faf9f7]">
+        <ReturnPrompt
+          onContinue={() => {
+            setSelections(savedState.selections || DEFAULT_SELECTIONS);
+            if (savedState.step === 'output') { setPhase('output'); }
+            else { setStep(savedState.step || 0); setPhase('wizard'); }
+            setPhase(savedState.step === 'output' ? 'output' : 'wizard');
+            if (savedState.step !== 'output') setStep(savedState.step || 0);
+          }}
+          onRestart={reset}
+        />
+      </div>
+    );
+  }
+
+  const showBar = phase === 'wizard' && step >= 1 && step <= 5;
+  const wizardStep = step; // 0=welcome, 1-5=content steps
+
+  return (
+    <div className="bg-[#faf9f7] min-h-screen">
+      {showBar && <ProgressBar step={wizardStep} />}
+      <div className={showBar ? 'pt-0.5' : ''}>
+        {phase === 'output' && <OutputPage selections={selections} onReset={reset} />}
+        {phase === 'wizard' && (
+          <>
+            {step === 0 && <StepWelcome onNext={next} />}
+            {step === 1 && <StepVibes     selections={selections} onUpdate={update} onNext={next} onBack={back} />}
+            {step === 2 && <StepTransport selections={selections} onUpdate={update} onNext={next} onBack={back} />}
+            {step === 3 && <StepDuration  selections={selections} onUpdate={update} onNext={next} onBack={back} />}
+            {step === 4 && <StepBudget    selections={selections} onUpdate={update} onNext={next} onBack={back} />}
+            {step === 5 && <StepSeason    selections={selections} onUpdate={update} onNext={next} onBack={back} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

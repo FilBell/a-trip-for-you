@@ -849,30 +849,48 @@ function TreatCard() {
 }
 
 // ─── Output Page ──────────────────────────────────────────────────────────────
+function OutputSkeleton() {
+  return (
+    <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10 space-y-8">
+      {[1,2,3,4].map(i => (
+        <div key={i} className="bg-white rounded-3xl overflow-hidden shadow-sm border border-stone-100">
+          <div className="skeleton h-60 sm:h-72" />
+          <div className="p-6 sm:p-8 space-y-4">
+            <div className="skeleton h-4 rounded w-2/3" />
+            <div className="skeleton h-3 rounded w-full" />
+            <div className="skeleton h-3 rounded w-5/6" />
+            <div className="skeleton h-3 rounded w-4/6" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function OutputPage({ selections, onReset }) {
-  const duration = selections.duration || 21;
-  const budget   = selections.budget !== undefined ? selections.budget : 1;
-  const season   = selections.season || 'early-sept';
   const vibes    = selections.vibes || [];
   const transport = selections.transport || [];
-  const destinations = buildDestinations(selections);
-
-  const seasonLabel = SEASONS.find(s => s.id === season)?.label || 'your chosen season';
-  const budgetLabel = BUDGETS[budget]?.label?.toLowerCase() || '';
   const hasDrive = transport.includes('drive');
   const hasTrain = transport.includes('train');
 
-  const buildSummary = () => {
-    const durationWord = duration === 14 ? 'tight 14-day' : duration === 21 ? '21-day' : 'full 28-day';
-    const parts = [`A ${durationWord} route through western Canada for ${seasonLabel}.`];
-    parts.push(SEASON_INTRO[season]);
-    if (vibes.includes('wildlife')) parts.push("Wildlife is front and centre throughout — this route has some of the best spots in Canada.");
-    if (vibes.includes('food'))     parts.push("The vegetarian food scene out here is quietly exceptional, and this itinerary makes the most of it.");
-    if (vibes.includes('roadtrip')) parts.push("The Icefields Parkway — one of the world's great drives — sits right in the middle of the route.");
-    if (vibes.includes('cosy'))     parts.push("There's a good amount of cosy built in: cabins, hot springs, fires. This trip knows when to slow down.");
-    parts.push(`Budget is ${budgetLabel} — which suits this route well.`);
-    return parts.filter(Boolean).join(' ');
-  };
+  const [tripData, setTripData] = useState(null);
+  const [error, setError]       = useState(null);
+
+  useEffect(() => {
+    setTripData(null);
+    setError(null);
+    fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(selections),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        setTripData(data);
+      })
+      .catch(err => setError(err.message));
+  }, []);
 
   return (
     <div>
@@ -885,9 +903,17 @@ function OutputPage({ selections, onReset }) {
             <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-4 leading-tight">
               Here's your Canada, Martha.
             </h1>
-            <p className="text-white/80 text-sm sm:text-base leading-relaxed max-w-2xl">
-              {buildSummary()}
-            </p>
+            {tripData?.summary && (
+              <p className="text-white/80 text-sm sm:text-base leading-relaxed max-w-2xl fade-in">
+                {tripData.summary}
+              </p>
+            )}
+            {!tripData && !error && (
+              <div className="flex items-center gap-3">
+                <div className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                <p className="text-white/60 text-sm">Writing your trip plan…</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -926,21 +952,43 @@ function OutputPage({ selections, onReset }) {
               </div>
             </div>
           )}
+          {tripData?.budgetBlurb && (
+            <div className="flex gap-4 pt-4 border-t border-sky-200">
+              <div className="text-2xl flex-shrink-0">💰</div>
+              <div>
+                <div className="font-semibold text-sky-900 mb-1">Budget notes</div>
+                <p className="text-sky-800 text-sm leading-relaxed fade-in">{tripData.budgetBlurb}</p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Destination cards */}
-      <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10">
-        {destinations.map(d => <DestCard key={d.id} dest={d} vibes={vibes} />)}
-        <TreatCard />
-
-        <div className="text-center pt-4 pb-8">
-          <button onClick={onReset}
-            className="px-7 py-3 rounded-xl border-2 border-stone-300 text-stone-500 font-medium text-sm hover:border-stone-400 hover:text-stone-700 transition-all">
+      {/* Loading / error / cards */}
+      {error && (
+        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10 text-center">
+          <p className="text-stone-500 mb-4">Something went wrong generating your trip plan.</p>
+          <p className="text-stone-400 text-sm mb-6">{error}</p>
+          <button onClick={onReset} className="px-7 py-3 rounded-xl border-2 border-stone-300 text-stone-500 font-medium text-sm">
             Start again
           </button>
         </div>
-      </div>
+      )}
+
+      {!tripData && !error && <OutputSkeleton />}
+
+      {tripData?.destinations && (
+        <div className="max-w-3xl mx-auto px-5 sm:px-8 py-10">
+          {tripData.destinations.map(d => <DestCard key={d.id} dest={d} vibes={vibes} />)}
+          <TreatCard />
+          <div className="text-center pt-4 pb-8">
+            <button onClick={onReset}
+              className="px-7 py-3 rounded-xl border-2 border-stone-300 text-stone-500 font-medium text-sm hover:border-stone-400 hover:text-stone-700 transition-all">
+              Start again
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+export const config = { runtime: 'edge' };
+
 const VIBE_LABELS = {
   scenery: "Epic scenery (mountains, glaciers, dramatic landscapes)",
   wildlife: "Wildlife (bears, elk, whales, eagles)",
@@ -42,110 +44,88 @@ function buildPrompt(selections) {
     duration === 14
       ? ["Calgary (1 night)", "Banff (2 nights)", "Lake Louise (1 night)", "Icefields Parkway (drive day)", "Jasper (2 nights)", "Vancouver (3 nights)"]
       : duration === 21
-      ? ["Calgary (1 night)", "Banff (3 nights)", "Lake Louise (2 nights)", "Icefields Parkway (1 night at Glacier View Lodge)", "Jasper (3 nights)", "Vancouver (4 nights)"]
+      ? ["Calgary (1 night)", "Banff (3 nights)", "Lake Louise (2 nights)", "Icefields Parkway (1 night)", "Jasper (3 nights)", "Vancouver (4 nights)"]
       : ["Calgary (2 nights)", "Banff (4 nights)", "Lake Louise (3 nights)", "Icefields Parkway (1 night)", "Jasper (4 nights)", "Whistler (3 nights)", "Vancouver (4 nights)"];
 
-  return `You are a knowledgeable, warm, and witty travel writer helping plan a ${duration}-day trip through western Canada. You write with personality — honest, specific, occasionally funny, never generic.
+  return `You are a witty, specific travel writer planning a ${duration}-day western Canada trip.
 
-The traveller's preferences:
-- Vibes they want: ${vibeText || "a great all-round trip"}
+Traveller preferences:
+- Vibes: ${vibeText || "great all-round trip"}
 - Transport: ${transportText || "flexible"}
 - Budget: ${budgetText}
 - Season: ${seasonText}
-- Duration: ${duration} days
 
-The route covers these destinations in order:
-${destinations.join("\n")}
+Route (in order): ${destinations.join(", ")}
 
-Generate a detailed trip plan as a JSON object with this exact structure:
-
+Return a JSON object with this structure:
 {
-  "summary": "2-3 sentence intro. Reference the season, vibes, and what makes this combination special. Personal and specific.",
-  "budgetBlurb": "2-3 sentences of honest advice for this budget level in Canada.",
+  "summary": "2-3 sentences intro, specific to their vibes and season",
+  "budgetBlurb": "2-3 sentences of honest budget advice for Canada",
   "destinations": [
     {
       "id": "calgary",
       "name": "Calgary",
-      "tagline": "Short punchy tagline — honest, not tourist-brochure",
+      "tagline": "punchy honest tagline",
       "nights": 1,
       "unsplash": "calgary",
-      "why": ["Specific reason 1", "Specific reason 2", "Specific reason 3"],
-      "dontMiss": ["Specific thing 1", "Specific thing 2", "Specific thing 3"],
-      "eat": [
-        {"name": "Restaurant name", "desc": "what it is and why go"},
-        {"name": "Restaurant name", "desc": "what it is and why go"},
-        {"name": "Restaurant name", "desc": "what it is and why go"}
-      ],
-      "wildlife": "Specific wildlife info for ${seasonText}. Concrete — what species, when, where.",
-      "stay": "Specific hotel/lodge for this budget. Name it, say why.",
-      "paceNote": "1 sentence honest pace note.",
-      "personality": "1 beautiful sentence capturing the spirit of this place.",
-      "viewpoint": ${vibes.includes("scenery") ? '"Best specific viewpoint here"' : "null"},
-      "cosyNote": ${vibes.includes("cosy") ? '"Specific cosy tip"' : "null"},
-      "drivingNote": ${isDriving ? '"Specific driving tip for this leg"' : "null"},
-      "trainNote": ${isTrain ? '"Rocky Mountaineer or train info"' : "null"},
-      "noDriverNote": ${!isDriving ? '"How to get here without a car — specific services"' : "null"},
+      "why": ["reason 1", "reason 2", "reason 3"],
+      "dontMiss": ["thing 1", "thing 2", "thing 3"],
+      "eat": [{"name": "place", "desc": "why go"}, {"name": "place", "desc": "why go"}, {"name": "place", "desc": "why go"}],
+      "wildlife": "specific wildlife for ${seasonText} at this destination",
+      "stay": "specific hotel for this budget",
+      "paceNote": "one honest sentence about pace",
+      "personality": "one beautiful sentence capturing this place",
+      "viewpoint": ${vibes.includes("scenery") ? '"best viewpoint here"' : "null"},
+      "cosyNote": ${vibes.includes("cosy") ? '"specific cosy tip"' : "null"},
+      "drivingNote": ${isDriving ? '"driving tip for this leg"' : "null"},
+      "trainNote": ${isTrain ? '"train info"' : "null"},
+      "noDriverNote": ${!isDriving ? '"how to get here without a car"' : "null"},
       "whaleSpecial": false
     }
   ]
 }
 
-Rules:
-- Include all destinations in order with correct night counts
-- Tailor wildlife notes specifically to ${seasonText}
-- Tailor accommodation to: ${budgetText}
-- For Vancouver, set "whaleSpecial": true if season is late-june or early-sept
-- Icefields Parkway: nights = 0 for 14-day trips, 1 for 21 or 28-day trips
-- Return ONLY valid JSON — no markdown fences, no explanation, just the JSON object`;
+Include all destinations in order. For Vancouver set whaleSpecial: true if season is late-june or early-sept. Icefields nights: 0 for 14-day, 1 for 21 or 28-day. Return ONLY the JSON object, no markdown.`;
 }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
+export default async function handler(req) {
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: { 'Content-Type': 'application/json' } });
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: "ANTHROPIC_API_KEY not configured" });
+    return new Response(JSON.stringify({ error: 'ANTHROPIC_API_KEY not configured' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }
 
-  res.setHeader("Access-Control-Allow-Origin", "*");
-
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
+    const selections = await req.json();
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 4000,
-        messages: [
-          {
-            role: "user",
-            content: buildPrompt(req.body),
-          },
-        ],
+        model: 'claude-sonnet-4-6',
+        max_tokens: 3000,
+        messages: [{ role: 'user', content: buildPrompt(selections) }],
       }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
-      return res.status(500).json({ error: `Anthropic API error ${response.status}: ${errText}` });
+      return new Response(JSON.stringify({ error: `Anthropic error ${response.status}: ${errText}` }), { status: 500, headers: { 'Content-Type': 'application/json' } });
     }
 
     const data = await response.json();
-    const text = data.content[0].text.trim();
+    const text = data.content[0].text.trim().replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    const parsed = JSON.parse(text);
 
-    // Strip markdown fences if Claude adds them anyway
-    const cleaned = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-    const parsed = JSON.parse(cleaned);
-
-    return res.status(200).json(parsed);
+    return new Response(JSON.stringify(parsed), { status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
   } catch (err) {
-    console.error("Generate error:", err);
-    return res.status(500).json({ error: err.message || "Failed to generate trip plan" });
+    return new Response(JSON.stringify({ error: err.message || 'Failed to generate trip plan' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }
-};
+}

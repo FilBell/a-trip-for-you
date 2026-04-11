@@ -119,7 +119,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const message = await client.messages.create({
-      model: "claude-opus-4-6",
+      model: "claude-sonnet-4-6",
       max_tokens: 4000,
       messages: [
         {
@@ -137,6 +137,6 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(data);
   } catch (err) {
     console.error("Generate error:", err);
-    return res.status(500).json({ error: "Failed to generate trip plan", detail: err.message });
+    return res.status(500).json({ error: err.message || "Failed to generate trip plan" });
   }
 }

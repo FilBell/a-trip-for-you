@@ -47,45 +47,41 @@ function buildPrompt(selections) {
       ? ["Calgary (1 night)", "Banff (3 nights)", "Lake Louise (2 nights)", "Icefields Parkway (1 night)", "Jasper (3 nights)", "Vancouver (4 nights)"]
       : ["Calgary (2 nights)", "Banff (4 nights)", "Lake Louise (3 nights)", "Icefields Parkway (1 night)", "Jasper (4 nights)", "Whistler (3 nights)", "Vancouver (4 nights)"];
 
-  return `You are a witty, specific travel writer planning a ${duration}-day western Canada trip.
+  return `You are a witty travel writer. Plan a ${duration}-day western Canada road trip.
 
-Traveller preferences:
-- Vibes: ${vibeText || "great all-round trip"}
-- Transport: ${transportText || "flexible"}
-- Budget: ${budgetText}
-- Season: ${seasonText}
+Vibes: ${vibeText || "great all-round trip"}
+Budget: ${budgetText}
+Season: ${seasonText}
 
-Route (in order): ${destinations.join(", ")}
+Route: ${destinations.join(", ")}
 
-Return a JSON object with this structure:
+Return ONLY a valid JSON object, no markdown:
 {
-  "summary": "2-3 sentences intro, specific to their vibes and season",
-  "budgetBlurb": "2-3 sentences of honest budget advice for Canada",
+  "summary": "2 sentence intro specific to their vibes and season",
   "destinations": [
     {
       "id": "calgary",
       "name": "Calgary",
-      "tagline": "punchy honest tagline",
+      "tagline": "short honest tagline",
       "nights": 1,
       "unsplash": "calgary",
-      "why": ["reason 1", "reason 2", "reason 3"],
-      "dontMiss": ["thing 1", "thing 2", "thing 3"],
-      "eat": [{"name": "place", "desc": "why go"}, {"name": "place", "desc": "why go"}, {"name": "place", "desc": "why go"}],
-      "wildlife": "specific wildlife for ${seasonText} at this destination",
-      "stay": "specific hotel for this budget",
-      "paceNote": "one honest sentence about pace",
-      "personality": "one beautiful sentence capturing this place",
-      "viewpoint": ${vibes.includes("scenery") ? '"best viewpoint here"' : "null"},
-      "cosyNote": ${vibes.includes("cosy") ? '"specific cosy tip"' : "null"},
-      "drivingNote": ${isDriving ? '"driving tip for this leg"' : "null"},
-      "trainNote": ${isTrain ? '"train info"' : "null"},
-      "noDriverNote": ${!isDriving ? '"how to get here without a car"' : "null"},
-      "whaleSpecial": false
+      "why": ["reason 1", "reason 2"],
+      "dontMiss": ["thing 1", "thing 2"],
+      "eat": [{"name": "place", "desc": "why go"}, {"name": "place", "desc": "why go"}],
+      "wildlife": "one sentence wildlife note for ${seasonText}",
+      "stay": "one specific hotel recommendation for this budget",
+      "personality": "one memorable sentence about this place",
+      "viewpoint": null,
+      "cosyNote": null,
+      "drivingNote": ${isDriving ? '"one driving tip"' : 'null'},
+      "noDriverNote": ${!isDriving ? '"how to get here without a car"' : 'null'},
+      "whaleSpecial": false,
+      "paceNote": ""
     }
   ]
 }
 
-Include all destinations in order. For Vancouver set whaleSpecial: true if season is late-june or early-sept. Icefields nights: 0 for 14-day, 1 for 21 or 28-day. Return ONLY the JSON object, no markdown.`;
+Rules: include all destinations in order; Vancouver whaleSpecial=true if season is late-june or early-sept; Icefields nights=0 for 14-day else 1.`;
 }
 
 export default async function handler(req) {
@@ -110,7 +106,7 @@ export default async function handler(req) {
       },
       body: JSON.stringify({
         model: 'claude-haiku-4-5-20251001',
-        max_tokens: 3000,
+        max_tokens: 2000,
         messages: [{ role: 'user', content: buildPrompt(selections) }],
       }),
     });
